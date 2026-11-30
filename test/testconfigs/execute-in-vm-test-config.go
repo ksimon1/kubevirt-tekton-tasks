@@ -30,6 +30,7 @@ type ExecuteOrCleanupVMTaskData struct {
 	SecretName  string
 
 	Script      string
+	VSOCK       bool
 	Command     []string
 	CommandArgs []string
 	// cleanup VM
@@ -161,6 +162,14 @@ func (c *ExecuteOrCleanupVMTestConfig) GetTaskRun() *pipev1.TaskRun {
 		}
 	} else {
 		taskName = ExecuteInVMTaskName
+
+		params = append(params, pipev1.Param{
+			Name: ExecuteOrCleanupVMParams.VSOCK,
+			Value: pipev1.ParamValue{
+				Type:      pipev1.ParamTypeString,
+				StringVal: ToStringBoolean(c.TaskData.VSOCK),
+			},
+		})
 	}
 
 	return &pipev1.TaskRun{

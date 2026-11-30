@@ -50,6 +50,12 @@ spec:
       name: secretName
       type: string
       default: "__empty__"
+{% if not is_cleanup %}
+    - description: Connect to the VM SSH service through VSOCK instead of the pod network. The VM must have VSOCK enabled and the guest must expose SSH over VSOCK.
+      name: vsock
+      type: string
+      default: "false"
+{% endif %}
     - description: Command to execute in a VM.
       name: command
       type: array
@@ -90,6 +96,10 @@ spec:
           value: $(params.script)
         - name: CONNECTION_SECRET_NAME
           value: $(params.secretName)
+{% if not is_cleanup %}
+        - name: USE_VSOCK
+          value: $(params.vsock)
+{% endif %}
       volumeMounts:
         - mountPath: /data/connectionsecret/
           name: connectionsecret

@@ -7,6 +7,7 @@ This task can execute a script, or a command in a Virtual Machine
 - **vmName**: Name of a VM to execute the action in.
 - **vmNamespace**: Namespace of a VM to execute the action in. (defaults to active namespace)
 - **secretName**: Secret to use when connecting to a VM.
+- **vsock**: Connect to the VM SSH service through VSOCK instead of the pod network. The VM must have VSOCK enabled and the guest must expose SSH over VSOCK.
 - **command**: Command to execute in a VM.
 - **args**: Arguments of a command.
 - **script**: Script to execute in a VM.
@@ -34,6 +35,18 @@ Following secret data keys are recognized for SSH connections:
 - **additional-ssh-options**: Additional arguments to pass to the SSH command.
 
 Please see [secret](examples/secrets) examples.
+
+##### VSOCK transport
+
+Set the `vsock` task parameter to `true` to carry the SSH session over VSOCK
+instead of the VM pod network. The connection secret remains an SSH secret.
+VSOCK TLS is not used because SSH already encrypts and authenticates the
+complete session.
+
+The VM must have `spec.domain.devices.autoattachVSOCK` set to `true`, the
+cluster must support VSOCK, and the guest must expose SSH over VSOCK. Fedora's
+`systemd-ssh-generator` provides this behavior automatically when a VSOCK
+device is attached.
 
 ### Usage
 
@@ -98,6 +111,12 @@ rules:
     - virtualmachines/restart
     verbs:
     - update
+-   apiGroups:
+    - subresources.kubevirt.io
+    resources:
+    - virtualmachineinstances/vsock
+    verbs:
+    - get
 ---
 apiVersion: v1
 kind: ServiceAccount

@@ -11,6 +11,7 @@ type executeOrCleanupVMParams struct {
 	Command     string
 	Args        string
 	Script      string
+	VSOCK       string
 	Stop        string
 	Delete      string
 	Timeout     string
@@ -23,6 +24,7 @@ var ExecuteOrCleanupVMParams = executeOrCleanupVMParams{
 	Command:     "command",
 	Args:        "args",
 	Script:      "script",
+	VSOCK:       "vsock",
 	Stop:        "stop",
 	Delete:      "delete",
 	Timeout:     "timeout",

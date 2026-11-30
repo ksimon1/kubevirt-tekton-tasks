@@ -21,3 +21,9 @@ rules:
       - virtualmachines/start
       - virtualmachines/stop
       - virtualmachines/restart
+  - verbs:
+      - get
+    apiGroups:
+      - subresources.kubevirt.io
+    resources:
+      - virtualmachineinstances/vsock

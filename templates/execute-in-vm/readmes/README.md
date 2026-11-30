@@ -38,7 +38,24 @@ Following secret data keys are recognized for SSH connections:
 - **additional-ssh-options**: Additional arguments to pass to the SSH command.
 
 Please see [secret](examples/secrets) examples.
+{% if not is_cleanup %}
 
+##### VSOCK transport
+
+Set the `vsock` task parameter to `true` to carry the SSH session over VSOCK
+instead of the VM pod network. The connection secret remains an SSH secret.
+VSOCK TLS is not used because SSH already encrypts and authenticates the
+complete session.
+
+The VM must have `spec.domain.devices.autoattachVSOCK` set to `true`, the
+cluster must support VSOCK, and the guest must expose SSH over VSOCK. Fedora's
+`systemd-ssh-generator` provides this behavior automatically when a VSOCK
+device is attached.
+
+{% endif %}
+{% if is_cleanup %}
+
+{% endif %}
 ### Usage
 
 Task run using resolver:

@@ -40,20 +40,24 @@ func newSSHExecutor(clioptions *parse.CLIOptions, execAttributes execattributes.
 func (e *sshExecutor) Init(ipAddress string) error {
 	e.ipAddress = ipAddress
 
+	return prepareSSHFiles(e.ssh, ipAddress)
+}
+
+func prepareSSHFiles(ssh execattributes.SSHAttributes, host string) error {
 	log.Logger().Debug("preparing ssh files")
-	if err := os.MkdirAll(e.ssh.GetSSHDir(), defaultDirMode); err != nil {
+	if err := os.MkdirAll(ssh.GetSSHDir(), defaultDirMode); err != nil {
 		return err
 	}
 
-	if privateKey := e.ssh.GetPrivateKey(); privateKey != "" {
-		if err := writeToUserFile(path.Join(e.ssh.GetSSHDir(), idRSAFilename), privateKey, false); err != nil {
+	if privateKey := ssh.GetPrivateKey(); privateKey != "" {
+		if err := writeToUserFile(path.Join(ssh.GetSSHDir(), idRSAFilename), privateKey, false); err != nil {
 			return err
 		}
 	}
 
-	if hostPublicKey := e.ssh.GetHostPublicKey(); hostPublicKey != "" {
-		knownHost := fmt.Sprintf("%v %v", ipAddress, hostPublicKey)
-		if err := writeToUserFile(path.Join(e.ssh.GetSSHDir(), knownHostsFilename), knownHost, true); err != nil {
+	if hostPublicKey := ssh.GetHostPublicKey(); hostPublicKey != "" {
+		knownHost := fmt.Sprintf("%v %v", host, hostPublicKey)
+		if err := writeToUserFile(path.Join(ssh.GetSSHDir(), knownHostsFilename), knownHost, true); err != nil {
 			return err
 		}
 	}

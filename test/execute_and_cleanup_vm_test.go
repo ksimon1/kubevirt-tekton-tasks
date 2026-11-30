@@ -37,6 +37,13 @@ func waitForVMRunning(f *framework.Framework, namespace, name string) {
 	}, Timeouts.WaitForVMStart.Duration, PollInterval).Should(Succeed())
 }
 
+func newFedoraCloudVMWithVSOCK(name string, cloudConfig testobjects.CloudConfig) *kubevirtv1.VirtualMachine {
+	vm := testobjects.NewTestFedoraCloudVM(name).WithCloudConfig(cloudConfig).Build()
+	autoAttachVSOCK := true
+	vm.Spec.Template.Spec.Domain.Devices.AutoattachVSOCK = &autoAttachVSOCK
+	return vm
+}
+
 var _ = Describe("Execute in VM / Cleanup VM", func() {
 	f := framework.NewFramework()
 
@@ -564,6 +571,62 @@ var _ = Describe("Execute in VM / Cleanup VM", func() {
 				SecretName:    "__empty__",
 				ShouldStartVM: true,
 				Stop:          true,
+			},
+		}),
+	)
+})
+
+var _ = Describe("Execute in VM with VSOCK", func() {
+	f := framework.NewFramework()
+
+	BeforeEach(func() {
+		if f.TestOptions.SkipExecuteInVMTests {
+			Skip("skipExecuteInVMTests is set to true, skipping tests")
+		}
+	})
+
+	DescribeTable("execute command", func(config *testconfigs.ExecuteOrCleanupVMTestConfig) {
+		config.TaskData.ExecInVMMode = ExecuteInVMMode
+		f.TestSetup(config)
+
+		if secret := config.TaskData.Secret; secret != nil {
+			secret, err := f.K8sClient.CoreV1().Secrets(secret.Namespace).Create(context.Background(), secret, v1.CreateOptions{})
+			Expect(err).ShouldNot(HaveOccurred())
+			f.ManageSecrets(secret)
+		}
+
+		if vm := config.TaskData.VM; vm != nil {
+			vm, err := f.KubevirtClient.VirtualMachine(vm.Namespace).Create(context.Background(), vm, metav1.CreateOptions{})
+			Expect(err).ShouldNot(HaveOccurred())
+			f.ManageVMs(vm)
+		}
+
+		runner.NewTaskRunRunner(f, config.GetTaskRun()).
+			CreateTaskRun().
+			ExpectSuccessOrFailure(config.ExpectSuccess).
+			ExpectLogs(config.GetAllExpectedLogs()...).
+			ExpectTermination(config.ExpectedTermination).
+			ExpectResults(nil)
+	},
+		Entry("execute command over VSOCK", &testconfigs.ExecuteOrCleanupVMTestConfig{
+			TaskRunTestConfig: testconfigs.TaskRunTestConfig{
+				ExpectedLogs:  "hello",
+				ExpectSuccess: true,
+			},
+			TaskData: testconfigs.ExecuteOrCleanupVMTaskData{
+				VM: newFedoraCloudVMWithVSOCK("execute-command-over-vsock", testobjects.CloudConfig{
+					SSHAuthorizedKeys: []string{
+						testconstants.SSHTestPublicKey,
+					},
+				}),
+				Secret: testobjects.NewTestSecret(map[string]string{
+					"type":                             "ssh",
+					"user":                             "fedora",
+					"ssh-privatekey":                   testconstants.SSHTestPrivateKey,
+					"disable-strict-host-key-checking": "true",
+				}),
+				Command: []string{"echo", "hello"},
+				VSOCK:   true,
 			},
 		}),
 	)

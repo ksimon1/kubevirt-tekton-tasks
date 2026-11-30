@@ -29,11 +29,22 @@ type Executor struct {
 	attemptedStop   bool
 	attemptedDelete bool
 	ipAddress       string
+	requiresPodIP   bool
 }
 
 func NewExecutor(clioptions *parse.CLIOptions, connectionSecretPath string) (*Executor, error) {
-	var executor RemoteExecutor
+	config, err := rest.InClusterConfig()
+	if err != nil {
+		return nil, err
+	}
 
+	kubevirtClient, err := kubecli.GetKubevirtClientFromRESTConfig(config)
+	if err != nil {
+		return nil, fmt.Errorf("%v: %v", "cannot create kubevirt client", err.Error())
+	}
+
+	var executor RemoteExecutor
+	requiresPodIP := true
 	executor = newSSHExecutor(clioptions, execattributes.NewExecAttributes())
 	if clioptions.GetScript() != "" {
 		execAttributes := execattributes.NewExecAttributes()
@@ -45,23 +56,18 @@ func NewExecutor(clioptions *parse.CLIOptions, connectionSecretPath string) (*Ex
 
 		switch execAttributes.GetType() {
 		case constants.SSHSecretType:
-			executor = newSSHExecutor(clioptions, execAttributes)
+			if clioptions.GetUseVSOCK() {
+				executor = newVsockExecutor(clioptions, execAttributes, kubevirtClient.VirtualMachineInstance(clioptions.GetVirtualMachineNamespace()))
+				requiresPodIP = false
+			} else {
+				executor = newSSHExecutor(clioptions, execAttributes)
+			}
 		default:
 			return nil, fmt.Errorf("invalid secret/execution type %v", execAttributes.GetType())
 		}
 	}
 
-	config, err := rest.InClusterConfig()
-	if err != nil {
-		return nil, err
-	}
-
-	kubevirtClient, err := kubecli.GetKubevirtClientFromRESTConfig(config)
-	if err != nil {
-		return nil, fmt.Errorf("%v: %v", "cannot create kubevirt client", err.Error())
-	}
-
-	return &Executor{clioptions: clioptions, kubevirtClient: kubevirtClient, executor: executor}, nil
+	return &Executor{clioptions: clioptions, kubevirtClient: kubevirtClient, executor: executor, requiresPodIP: requiresPodIP}, nil
 }
 
 func (e *Executor) EnsureVMRunning(timeout time.Duration) error {
@@ -99,6 +105,13 @@ func (e *Executor) EnsureVMRunning(timeout time.Duration) error {
 			log.Logger().Debug("waiting for a VMI to recover", logFields...)
 			return false, nil
 		case kubevirtv1.Running:
+			if !e.requiresPodIP {
+				if vmInstance.Status.VSOCKCID == nil {
+					return false, zerrors.NewMissingRequiredError("VSOCK is not enabled for VM %s/%s: set spec.domain.devices.autoattachVSOCK to true", vmNamespace, vmName)
+				}
+				return true, nil
+			}
+
 			ipAddress, ipError := vmi.GetPodIPAddress(vmInstance)
 
 			if ipAddress == "" || ipError != nil {
